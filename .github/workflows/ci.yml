@@ -23,6 +23,10 @@ jobs:
       - run: pip install --require-hashes -r requirements.txt
       - run: ruff check .
       - run: ruff format --check .
+      - name: Type check
+        run: mypy .
+      - name: Known vulnerabilities in the pinned dependencies
+        run: pip-audit --require-hashes --disable-pip -r requirements.txt
 
   attacks:
     name: Attack scenarios
