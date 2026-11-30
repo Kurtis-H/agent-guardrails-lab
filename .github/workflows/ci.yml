@@ -43,10 +43,29 @@ jobs:
       - name: Tests (guard rules, scenarios, model agent, containment)
         run: python -m pytest -v -p no:cacheprovider
       - name: Scenario report (every attack must work unguarded and be blocked guarded)
+        shell: bash
         run: |
           python -m agent_guardrails.report > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           cat report.md
+
+  # People run the real-model report on their own PC, and the hashed
+  # requirements once failed to install on Windows (colorama, pytest's
+  # Windows-only dependency, was missing). This keeps that fixed.
+  attacks-windows:
+    name: Attack scenarios on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes -r requirements.txt
+      - run: python -m pytest -v -p no:cacheprovider
+      - run: python -m agent_guardrails.report
 
   mutation:
     name: Mutation check
