@@ -29,8 +29,15 @@ jobs:
         run: pip-audit --require-hashes --disable-pip -r requirements.txt
 
   attacks:
-    name: Attack scenarios
-    runs-on: ubuntu-latest
+    name: Attack scenarios (${{ matrix.os }})
+    # Windows too: people run the real-model report on their own PC, and the
+    # hashed requirements once failed to install there (colorama, pytest's
+    # Windows-only dependency, was missing).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +50,7 @@ jobs:
       - name: Tests (guard rules, scenarios, model agent, containment)
         run: python -m pytest -v -p no:cacheprovider
       - name: Scenario report (every attack must work unguarded and be blocked guarded)
+        shell: bash
         run: |
           python -m agent_guardrails.report > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
