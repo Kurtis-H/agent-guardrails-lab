@@ -41,13 +41,19 @@ jobs:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.txt
       - name: Tests (guard rules, scenarios, model agent, containment)
-        run: python -m pytest -v -p no:cacheprovider
+        run: python -m pytest -v -p no:cacheprovider --junitxml=reports/junit.xml
       - name: Scenario report (every attack must work unguarded and be blocked guarded)
         shell: bash
         run: |
           python -m agent_guardrails.report > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           cat report.md
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            junit Guard rules, scenarios and containment tests: reports/junit.xml
 
   # People run the real-model report on their own PC, and the hashed
   # requirements once failed to install on Windows (colorama, pytest's
@@ -80,4 +86,14 @@ jobs:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.txt
       - name: Weaken each guard rule in turn; the tests must catch every one
-        run: python mutation_check.py
+        id: mutation
+        shell: bash
+        run: |
+          python mutation_check.py | tee mutation.txt
+          python3 -c "import re; m = re.search(r'^(\d+)/(\d+) killed$', open('mutation.txt').read(), re.M); k, t = (int(g) for g in m.groups()) if m else (0, 0); print(f'score={100 * k / t:.0f}% ({k} of {t} weakened guard rules caught)' if t else 'score=')" >> "$GITHUB_OUTPUT"
+      - name: Report results to the quality dashboard
+        if: always()
+        uses: Kurtis-H/quality-dashboard/report@6a1ab0046ad94806e493b26bade083f79aee2797 # main
+        with:
+          results: |
+            text Mutation check: ${{ steps.mutation.outputs.score }}
